@@ -133,7 +133,9 @@ struct SimplePlaylistDetailView: View {
     }
 
     private static func artwork(_ url: URL?, size: CGFloat, radius: CGFloat) -> some View {
-        AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.secondary.opacity(0.2) }
+        CachedAsyncImage(url: url, targetSize: CGSize(width: size, height: size)) { $0.resizable().scaledToFill() } placeholder: {
+            Color.secondary.opacity(0.2)
+        }
             .frame(width: size, height: size)
             .clipShape(.rect(cornerRadius: radius))
     }

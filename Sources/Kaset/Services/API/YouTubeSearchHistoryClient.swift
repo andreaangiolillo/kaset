@@ -18,7 +18,7 @@ final class YouTubeSearchHistoryClient {
         let configuration = api.session.configuration
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        self.session = URLSession(configuration: configuration)
+        self.session = URLSession(configuration: configuration, delegate: GoogleRedirectGuard(), delegateQueue: nil)
     }
 
     func reset() {
@@ -89,7 +89,9 @@ final class YouTubeSearchHistoryClient {
     private func get(_ path: String, query: [(String, String)]) async throws -> Data {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.~"))
         let queryString = query.map { "\($0)=\($1.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }.joined(separator: "&")
-        guard let url = URL(string: YouTubeAPISession.origin + path + (query.isEmpty ? "" : "?" + queryString)) else {
+        guard let url = URL(string: YouTubeAPISession.origin + path + (query.isEmpty ? "" : "?" + queryString)),
+              GoogleNetwork.httpsHost(url) == "www.youtube.com"
+        else {
             throw YTMusicError.invalidInput("Invalid YouTube URL")
         }
         let identity = self.api.authService.accountIdentityGeneration

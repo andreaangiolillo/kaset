@@ -19,7 +19,7 @@ struct LoginWebView: NSViewRepresentable {
             webView.isInspectable = true
         #endif
 
-        if let url = URL(string: "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F") {
+        if GoogleWebContent.shared.protect(configuration.userContentController), let url = URL(string: "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F") {
             webView.load(URLRequest(url: url))
         }
 
@@ -35,10 +35,16 @@ struct LoginWebView: NSViewRepresentable {
             self.onNavigationToYouTubeMusic = onNavigationToYouTubeMusic
         }
 
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+            GoogleSignInNavigation.allows(action, in: webView) ? .allow : .cancel
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+            GoogleSignInNavigation.allows(response, in: webView) ? .allow : .cancel
+        }
+
         func webView(_ webView: WKWebView, didFinish _: WKNavigation?) {
-            if let url = webView.url,
-               url.host?.contains("music.youtube.com") == true
-            {
+            if GoogleNetwork.isMusic(webView.url) {
                 self.onNavigationToYouTubeMusic?()
             }
         }

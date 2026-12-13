@@ -53,11 +53,14 @@
 
 ### Automation & Extensibility
 
-- 🧩 **[Extensions](docs/extensions.md)** — Load WebKit Web Extensions, including [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) and [SponsorBlock](https://github.com/ajayyy/SponsorBlock)
 - 🌐 **[Open in Kaset](docs/browser-extension.md)** — Chrome and Safari extension that sends YouTube and YouTube Music videos from the browser to Kaset with a right-click or the toolbar button
 - 🔗 **[URL Scheme](docs/url-scheme.md)** — Open songs directly with `kaset://play?v=VIDEO_ID`; app-targeted YouTube watch and `youtu.be` links play in YouTube mode
 - ⚡️ **[Shortcuts, Siri & Spotlight](docs/shortcuts.md)** — Native actions to play music, playlists, and albums, control playback, and rate songs; Siri phrases; Library playlists and albums in Spotlight
 - 🤖 **[AppleScript Support](docs/applescript.md)** — Automate playback with scripts, Raycast, Alfred, and Shortcuts
+
+## Local fork privacy
+
+This fork uses YouTube Music for lyrics and bundles its release notes. The app builds without Last.fm, in-app browser extensions, or automatic app updates. Browser handoff is a separate local integration. See the [network policy](docs/adr/0059-google-only-network.md) for the application’s destination rules and verification scope.
 
 ## Requirements
 
@@ -66,6 +69,8 @@
 - [Google](https://accounts.google.com) account for YouTube Music and YouTube personalization
 
 ## Installation
+
+Builds from this fork must be updated by rebuilding from reviewed source and replacing the app manually. The download and Homebrew instructions below install the upstream edition.
 
 ### Download
 

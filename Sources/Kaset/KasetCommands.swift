@@ -20,11 +20,8 @@ struct KasetCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button(String(localized: "Check for Updates...")) { self.services.updater.checkForUpdates() }
-                .disabled(!self.services.updater.canCheckForUpdates)
-            Divider()
             Button(String(localized: "What's New in Kaset")) {
-                Task { await self.model.presentWhatsNew(respectingPresentedVersions: false) }
+                self.model.presentWhatsNew(respectingPresentedVersions: false)
             }
         }
         CommandMenu("Playback") {

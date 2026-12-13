@@ -7,8 +7,6 @@ struct GeneralSettingsView: View {
     @State private var isClearing = false
     @State private var signOutFailurePresented = false
 
-    var updaterService: UpdaterService
-
     var body: some View {
         Form {
             self.accountSection
@@ -38,7 +36,6 @@ struct GeneralSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             #endif
-            self.updatesSection
             self.aboutSection
         }
         .formStyle(.grouped)
@@ -78,30 +75,9 @@ struct GeneralSettingsView: View {
         }
     }
 
-    private var updatesSection: some View {
-        Section(String(localized: "Updates")) {
-            @Bindable var updater = self.updaterService
-            Toggle("Automatically check for updates", isOn: $updater.automaticChecksEnabled)
-            let lastCheck = self.updaterService.lastUpdateCheckDate.map { String(localized: "Last checked: \($0, format: .relative(presentation: .named))") }
-            Self.row(String(localized: "Software Update"), lastCheck ?? String(localized: "Never checked")) {
-                Button(String(localized: "Check Now")) { self.updaterService.checkForUpdates() }
-                    .disabled(!self.updaterService.canCheckForUpdates)
-            }
-        }
-    }
-
     private var aboutSection: some View {
         Section(String(localized: "About")) {
             LabeledContent(String(localized: "Version"), value: Self.appVersion)
-            if let url = URL(string: "https://github.com/sozercan/kaset") {
-                Link(destination: url) {
-                    HStack {
-                        Text(String(localized: "GitHub"))
-                        Spacer()
-                        Image(systemName: "arrow.up.forward.square").foregroundStyle(.secondary)
-                    }
-                }
-            }
         }
     }
 

@@ -8,8 +8,8 @@ final class SettingsManager {
 
     enum Key: String {
         case appearance, appSource, appExperience, showNowPlayingNotifications, defaultLaunchPage
-        case hapticFeedbackEnabled, rememberPlaybackSettings, lastFMEnabled, enabledServices
-        case scrobblePercentThreshold, scrobbleMinSeconds, mediaControlStyle, playbackAudioQuality
+        case hapticFeedbackEnabled, rememberPlaybackSettings
+        case mediaControlStyle, playbackAudioQuality
         case syncedLyricsEnabled, romanizationEnabled, contentLanguage, keepMiniPlayerOnTop, keepYouTubeVideoOnTop
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
@@ -95,10 +95,6 @@ final class SettingsManager {
         didSet { self.save(self.hiddenYouTubePlayerBarControls.map(\.rawValue).sorted(), .hiddenYouTubePlayerBarControls) }
     }
 
-    private var enabledServices: [String: Bool] {
-        didSet { self.save(self.enabledServices, .enabledServices) }
-    }
-
     var defaultLaunchPage: LaunchPage {
         didSet { self.save(self.defaultLaunchPage.rawValue, .defaultLaunchPage) }
     }
@@ -121,14 +117,6 @@ final class SettingsManager {
 
     var hapticFeedbackEnabled: Bool {
         didSet { self.save(self.hapticFeedbackEnabled, .hapticFeedbackEnabled) }
-    }
-
-    var scrobblePercentThreshold: Double {
-        didSet { self.save(self.scrobblePercentThreshold, .scrobblePercentThreshold) }
-    }
-
-    var scrobbleMinSeconds: TimeInterval {
-        didSet { self.save(self.scrobbleMinSeconds, .scrobbleMinSeconds) }
     }
 
     var syncedLyricsEnabled: Bool {
@@ -195,8 +183,6 @@ final class SettingsManager {
         self.showNowPlayingNotifications = load.value(.showNowPlayingNotifications, true)
         self.hapticFeedbackEnabled = load.value(.hapticFeedbackEnabled, true)
         self.rememberPlaybackSettings = load.value(.rememberPlaybackSettings, false)
-        self.scrobblePercentThreshold = load.value(.scrobblePercentThreshold, 0.5)
-        self.scrobbleMinSeconds = load.value(.scrobbleMinSeconds, 240)
         self.syncedLyricsEnabled = load.value(.syncedLyricsEnabled, true)
         self.romanizationEnabled = load.value(.romanizationEnabled, true)
         self.keepMiniPlayerOnTop = load.value(.keepMiniPlayerOnTop, false)
@@ -212,14 +198,8 @@ final class SettingsManager {
         self.swipeToGoBackEnabled = load.value(.swipeToGoBackEnabled, true)
         self.hiddenPlayerBarControls = load.set(.hiddenPlayerBarControls)
         self.hiddenYouTubePlayerBarControls = load.set(.hiddenYouTubePlayerBarControls)
-        self.enabledServices = load.enabledServices()
         self.useLegacyMacOS15UI = load.debugFlag(.useLegacyMacOS15UI)
         self.applyLocalization(self.contentLanguage.languageCode)
-    }
-
-    var lastFMEnabled: Bool {
-        get { self.isServiceEnabled("Last.fm") }
-        set { self.setServiceEnabled("Last.fm", newValue) }
     }
 
     var resolvedAmbientStyle: AmbientBackdropStyle {
@@ -228,14 +208,6 @@ final class SettingsManager {
 
     var launchNavigationItem: NavigationItem {
         self.defaultLaunchPage.navigationItem
-    }
-
-    func isServiceEnabled(_ serviceName: String) -> Bool {
-        self.enabledServices[serviceName] ?? false
-    }
-
-    func setServiceEnabled(_ serviceName: String, _ enabled: Bool) {
-        self.enabledServices[serviceName] = enabled
     }
 
     private func save(_ value: some Any, _ key: Key) {
@@ -282,17 +254,6 @@ private struct Loader {
 
     func set<Control: RawRepresentable<String>>(_ key: SettingsManager.Key) -> Set<Control> {
         Set((self.defaults.stringArray(forKey: key.name) ?? []).compactMap(Control.init(rawValue:)))
-    }
-
-    func enabledServices() -> [String: Bool] {
-        if let stored = self.defaults.dictionary(forKey: SettingsManager.Key.enabledServices.name) as? [String: Bool] {
-            return stored
-        }
-        let legacyKey = SettingsManager.Key.lastFMEnabled.name
-        guard let legacy = self.defaults.object(forKey: legacyKey) as? Bool else { return [:] }
-        self.defaults.set(["Last.fm": legacy], forKey: SettingsManager.Key.enabledServices.name)
-        self.defaults.removeObject(forKey: legacyKey)
-        return ["Last.fm": legacy]
     }
 }
 

@@ -9,11 +9,9 @@ struct AppServices {
     let youtubePlayer = YouTubePlayerService(webKitManager: .shared)
     let arbiter: PlaybackArbiter
     let accounts: AccountService
-    let scrobbling: ScrobblingCoordinator
     let tracklist: NowPlayingTracklistProvider
     let syncedLyrics: SyncedLyricsService
     let notifications: NotificationService
-    let updater = UpdaterService()
     let podcasts = PodcastsAvailabilityService()
 
     init() {
@@ -23,15 +21,10 @@ struct AppServices {
         self.accounts = AccountService(ytMusicClient: self.client, authService: self.auth, webKitManager: WebKitManager.shared)
         self.youtubeClient = UITestConfig.isUITestMode ? MockUITestYouTubeClient() : Self.youtubeClient(self.auth, self.accounts)
         self.arbiter = PlaybackArbiter(playerService: self.player, youtubePlayerService: self.youtubePlayer)
-        self.syncedLyrics = SyncedLyricsService(providers: [YTMusicSyncedProvider(client: self.client), LRCLibProvider()])
+        self.syncedLyrics = SyncedLyricsService(providers: [YTMusicSyncedProvider(client: self.client)])
         self.notifications = NotificationService(playerService: self.player)
         let mixParser = MixTracklistParser(youTubeClient: self.youtubeClient)
         self.tracklist = NowPlayingTracklistProvider(parser: mixParser)
-        self.scrobbling = ScrobblingCoordinator(
-            playerService: self.player,
-            services: [LastFMService(credentialStore: KeychainCredentialStore())],
-            mixTracklistParser: mixParser
-        )
         let accounts = self.accounts
         realClient.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
         realClient.accountScopeProvider = { [weak accounts] in accounts?.currentAccountScopeID }
@@ -55,8 +48,6 @@ struct AppServices {
                 { await LibraryMutationActions.awaitAccountBoundaryDrain() }
             )
         }
-        self.scrobbling.restoreAuthState()
-        self.scrobbling.startMonitoring()
     }
 
     var routesToVideo: Bool {
@@ -142,10 +133,8 @@ extension View {
             .environment(services.player)
             .environment(services.youtubePlayer)
             .environment(services.accounts)
-            .environment(services.scrobbling)
             .environment(services.tracklist)
             .environment(services.syncedLyrics)
-            .environment(services.updater)
             .environment(services.podcasts)
             .environment(FavoritesManager.shared)
             .environment(SidebarPinnedItemsManager.shared)

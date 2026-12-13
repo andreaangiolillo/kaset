@@ -171,10 +171,6 @@ struct FullScreenPlayerView: View {
 
     private var volumeControls: some View {
         HStack(spacing: 6) {
-            AirPlayButton(size: 13)
-            Rectangle()
-                .fill(.white.opacity(0.2))
-                .frame(width: 1, height: 16)
             NowPlayingCapsuleSlider(
                 value: Binding(get: { self.playerService.volume }, set: { self.playerService.setVolumeImmediately($0) }),
                 accessibilityLabel: String(localized: "Volume")

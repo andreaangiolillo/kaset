@@ -31,7 +31,7 @@ final class YouTubeClient: YouTubeClientProtocol {
         self.api = YouTubeAPISession(
             authService: authService,
             webKitManager: webKitManager,
-            session: session ?? URLSession(configuration: APISessionConfiguration.make()),
+            session: session ?? URLSession(configuration: APISessionConfiguration.make(), delegate: GoogleRedirectGuard(), delegateQueue: nil),
             cache: cache
         )
         self.searchHistory = YouTubeSearchHistoryClient(api: self.api)

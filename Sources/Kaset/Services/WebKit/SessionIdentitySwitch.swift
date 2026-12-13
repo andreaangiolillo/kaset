@@ -37,6 +37,9 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
             throw SessionSwitchError.navigationFailed(underlying: "Refusing non-YouTube signin URL")
         }
         try Task.checkCancellation()
+        guard GoogleWebContent.shared.protect(configuration.userContentController) else {
+            throw SessionSwitchError.navigationFailed(underlying: "Web protection unavailable")
+        }
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.customUserAgent = WebKitManager.userAgent
         let driver = SessionIdentitySwitch()
@@ -89,8 +92,18 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
         continuation?.resume(with: result)
     }
 
-    func webView(_: WKWebView, didFinish _: WKNavigation?) {
-        self.finish(.success(()))
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        GoogleSignInNavigation.allows(action, in: webView) ? .allow : .cancel
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        GoogleSignInNavigation.allows(response, in: webView) ? .allow : .cancel
+    }
+
+    func webView(_ webView: WKWebView, didFinish _: WKNavigation?) {
+        if let host = GoogleNetwork.httpsHost(webView.url), ["www.youtube.com", "music.youtube.com"].contains(host) {
+            self.finish(.success(()))
+        }
     }
 
     func webView(_: WKWebView, didFail _: WKNavigation?, withError error: Error) {

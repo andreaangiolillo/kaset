@@ -20,8 +20,6 @@ struct MiniPlayerCommandPill: View {
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.lyricsButton)
             PlayerControlButton(control: self.paneToggle(.queue, symbol: "list.bullet", label: String(localized: "Queue")), size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.queueButton)
-            AirPlayButton(size: 13)
-                .accessibilityIdentifier(AccessibilityID.MiniPlayer.airplayButton)
             PlayerControlButton(control: self.muteToggle, size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.volumeButton)
         }

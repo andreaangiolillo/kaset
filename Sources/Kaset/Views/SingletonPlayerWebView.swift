@@ -56,7 +56,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         webView.customUserAgent = WebKitManager.userAgent
-        webKitManager.registerExtensionHostWebView(webView, role: .musicPlayer)
         #if DEBUG
             webView.isInspectable = true
         #endif
@@ -76,7 +75,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     func ensureInHierarchy(container: NSView) {
         guard let webView else { return }
         self.container = container
-        self.webKitManager?.extensionHostWebViewDidBecomeActive(webView)
         guard webView.superview !== container else { return }
         webView.removeFromSuperview()
         container.addSubview(webView)
@@ -100,7 +98,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         webView.loadHTMLString("", baseURL: nil)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: Self.bridgeName)
         webView.removeFromSuperview()
-        self.webKitManager?.unregisterExtensionHostWebView(role: .musicPlayer)
         self.webView = nil
         self.container = nil
     }
@@ -157,13 +154,17 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     func showAirPlayPicker(at screenPoint: CGPoint?) {
-        guard let webView else { return }
+        guard let webView, webView.configuration.allowsAirPlayForMediaPlayback else { return }
         AirPlayPickerAnchor.preparePicker(in: webView, at: screenPoint)
         self.evaluate(MusicPageScript.showAirPlayPicker)
     }
 
     private func navigate(_ webView: WKWebView, to load: MusicWebLoad?) {
         self.fallbackTask?.cancel()
+        guard GoogleWebContent.shared.protect(webView.configuration.userContentController) else {
+            self.player?.webSync.navigationFailed()
+            return
+        }
         webView.evaluateJavaScript(MusicPageScript.pause, completionHandler: nil)
         self.installUserScripts(on: webView)
         self.isDocumentLive = false
@@ -205,7 +206,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private func documentDidFinish(_ webView: WKWebView) {
         self.isNavigating = WebPlaybackDocumentGeneration.isTrustedIntermediaryURL(webView.url)
         self.isDocumentLive = Self.isMusicURL(webView.url)
-        self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
         if self.displayMode == .video {
             self.evaluate(MusicVideoModeScript.enable)
         }
@@ -214,12 +214,11 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private func documentDidFail(_ webView: WKWebView, error: Error) {
         guard !WebPlaybackNavigationFailure.isRetryableCancellation(error) else { return }
         self.isNavigating = false
-        self.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
         self.player?.webSync.navigationFailed()
     }
 
     static func isMusicURL(_ url: URL?) -> Bool {
-        url?.scheme?.lowercased() == "https" && url?.host?.lowercased() == "music.youtube.com"
+        GoogleNetwork.isMusic(url)
     }
 
     static let homeURL = URL(string: "https://music.youtube.com/") ?? URL(fileURLWithPath: "/")
@@ -300,23 +299,28 @@ extension SingletonPlayerWebView: WKNavigationDelegate {
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
     ) {
-        guard navigationAction.targetFrame?.isMainFrame == true else {
+        let url = navigationAction.request.url
+        guard let frame = navigationAction.targetFrame,
+              GoogleWebContent.shared.allowsNavigation(url, in: webView, mainFrame: frame.isMainFrame)
+        else {
+            decisionHandler(.cancel)
+            return
+        }
+        guard frame.isMainFrame else {
             decisionHandler(.allow)
             return
         }
-        let url = navigationAction.request.url
         let isOwnNavigation = self.isNavigating
             && (Self.isMusicURL(url) || WebPlaybackDocumentGeneration.isTrustedIntermediaryURL(url))
         guard isOwnNavigation || WebPlaybackDocumentGeneration.isFragmentOnlyNavigation(from: webView.url, to: url) else {
             decisionHandler(.cancel)
             return
         }
-        self.webKitManager?.extensionHostWebViewWillNavigate(webView, to: url)
         decisionHandler(.allow)
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation _: WKNavigation?) {
-        self.webKitManager?.extensionHostWebViewDidStartNavigation(webView)
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        GoogleWebContent.shared.allowsNavigation(response.response.url, in: webView, mainFrame: response.isForMainFrame) ? .allow : .cancel
     }
 
     func webView(_: WKWebView, didCommit _: WKNavigation?) {

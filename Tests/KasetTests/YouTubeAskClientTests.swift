@@ -169,7 +169,7 @@ struct YouTubeAskClientTests {
 
     @Test("Redirects are only followed within the original origin")
     func redirectGuard() async throws {
-        let guardian = YouTubeAskRedirectGuard()
+        let guardian = GoogleRedirectGuard()
         let origin = try #require(URL(string: "https://www.youtube.com/youtubei/v1/get_panel"))
         let task = URLSession.shared.dataTask(with: origin)
         let response = try #require(HTTPURLResponse(url: origin, statusCode: 302, httpVersion: nil, headerFields: nil))

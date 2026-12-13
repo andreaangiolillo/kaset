@@ -22,7 +22,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   release:
@@ -285,7 +284,7 @@ jobs:
 
           if [ "$SIGNING_MODE" != "developer-id" ]; then
             echo "Skipping DMG Developer ID signing and notarization because SIGNING_MODE=$SIGNING_MODE."
-            echo "This release will rely on checksum verification, GitHub/Homebrew transport, and Sparkle EdDSA update signatures."
+            echo "This release will rely on checksum verification and GitHub/Homebrew transport."
             echo "macOS Gatekeeper may warn users because Developer ID notarization requires a paid Apple Developer Program membership."
             exit 0
           fi
@@ -321,40 +320,6 @@ jobs:
         run: |
           SHA256=$(shasum -a 256 "${{ steps.artifact.outputs.filename }}" | awk '{print $1}')
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
-
-      - name: Sign DMG for Sparkle
-        id: sparkle_sign
-        env:
-          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-        run: |
-          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
-            echo "Warning: SPARKLE_PRIVATE_KEY not set, skipping Sparkle signing"
-            echo "signature=" >> "$GITHUB_OUTPUT"
-            echo "length=0" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          SIGN_UPDATE=$(find ./.build -name "sign_update" -type f 2>/dev/null | head -1)
-          if [ -z "$SIGN_UPDATE" ]; then
-            echo "Warning: sign_update not found, skipping Sparkle signing"
-            echo "signature=" >> "$GITHUB_OUTPUT"
-            echo "length=0" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          SPARKLE_KEY_FILE=$(mktemp "$RUNNER_TEMP/kaset-sparkle-key.XXXXXX")
-          trap 'rm -f "$SPARKLE_KEY_FILE"' EXIT
-          printf '%s' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_FILE"
-          chmod 600 "$SPARKLE_KEY_FILE"
-
-          SIGN_OUTPUT=$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_FILE" "${{ steps.artifact.outputs.filename }}")
-
-          SIGNATURE=$(echo "$SIGN_OUTPUT" | grep -o 'sparkle:edSignature="[^"]*"' | sed 's/sparkle:edSignature="//;s/"$//')
-          LENGTH=$(stat -f%z "${{ steps.artifact.outputs.filename }}")
-
-          echo "signature=$SIGNATURE" >> "$GITHUB_OUTPUT"
-          echo "length=$LENGTH" >> "$GITHUB_OUTPUT"
-          echo "Sparkle signature generated successfully"
 
       - name: Generate release notes
         id: release_notes
@@ -421,6 +386,7 @@ jobs:
           fi
 
       - name: Checkout Homebrew tap repo
+        if: github.repository == 'sozercan/kaset'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sozercan/homebrew-repo
@@ -429,6 +395,7 @@ jobs:
           fetch-depth: 0
 
       - name: Update Homebrew Cask
+        if: github.repository == 'sozercan/kaset'
         run: |
           TAG="${{ steps.artifact.outputs.tag }}"
           VERSION="${TAG#v}"
@@ -446,7 +413,7 @@ jobs:
             desc "Native YouTube Music client"
             homepage "https://github.com/sozercan/kaset"
 
-            auto_updates true
+            auto_updates false
             depends_on macos: :sequoia
 
             app "Kaset.app"
@@ -468,82 +435,3 @@ jobs:
           git add Casks/kaset.rb
           git diff --cached --quiet || git commit -m "Update kaset to ${TAG}"
           git push origin main
-
-      - name: Update Appcast
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
-          git fetch origin "$DEFAULT_BRANCH"
-
-          TAG="${{ steps.artifact.outputs.tag }}"
-          VERSION="${TAG#v}"
-
-          SIGNATURE="${{ steps.sparkle_sign.outputs.signature }}"
-          LENGTH="${{ steps.sparkle_sign.outputs.length }}"
-
-          if [ -z "$SIGNATURE" ]; then
-            echo "No Sparkle signature available; skipping appcast update"
-            exit 0
-          fi
-
-          BRANCH="appcast-${VERSION}-${{ github.run_id }}-${{ github.run_attempt }}"
-          git checkout -b "$BRANCH" "origin/${DEFAULT_BRANCH}"
-
-          PUB_DATE=$(date -u "+%a, %d %b %Y %H:%M:%S %z")
-          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${{ steps.artifact.outputs.filename }}"
-          RELEASE_NOTES_URL="https://github.com/${{ github.repository }}/releases/tag/${TAG}"
-
-          cat > appcast.xml << APPCAST_EOF
-          <?xml version="1.0" encoding="utf-8"?>
-          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
-              <channel>
-                  <title>Kaset Updates</title>
-                  <link>https://github.com/${{ github.repository }}/releases</link>
-                  <description>Most recent updates for Kaset, a native macOS YouTube Music client.</description>
-                  <language>en</language>
-
-                  <item>
-                      <title>Version ${VERSION}</title>
-                      <sparkle:releaseNotesLink>${RELEASE_NOTES_URL}</sparkle:releaseNotesLink>
-                      <pubDate>${PUB_DATE}</pubDate>
-                      <enclosure
-                          url="${DOWNLOAD_URL}"
-                          sparkle:version="${{ github.run_number }}"
-                          sparkle:shortVersionString="${VERSION}"
-                          length="${LENGTH}"
-                          type="application/octet-stream"
-                          sparkle:edSignature="${SIGNATURE}"/>
-                      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
-                  </item>
-
-              </channel>
-          </rss>
-          APPCAST_EOF
-
-          git add appcast.xml
-          if git diff --cached --quiet; then
-            echo "Appcast already up to date; nothing to do"
-            exit 0
-          fi
-
-          git commit -m "Update appcast to ${TAG}"
-          git push origin "$BRANCH"
-
-          PR_URL=$(gh pr create \
-            --base "$DEFAULT_BRANCH" \
-            --head "$BRANCH" \
-            --title "Update appcast to ${TAG}" \
-            --body "Automated Sparkle appcast update for ${TAG} (release run ${{ github.run_id }}).")
-          echo "Opened appcast PR: $PR_URL"
-
-          for attempt in 1 2 3 4 5 6; do
-            if gh pr merge "$BRANCH" --squash --delete-branch; then
-              echo "Merged appcast PR"
-              exit 0
-            fi
-            echo "Merge attempt ${attempt} failed; retrying in 10s..."
-            sleep 10
-          done
-
-          echo "::warning::Appcast PR ${PR_URL} was opened but could not be auto-merged. Merge it manually to publish the Sparkle update."

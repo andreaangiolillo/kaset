@@ -27,7 +27,7 @@ final class YouTubeAskClient {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
-        self.transport = URLSession(configuration: configuration, delegate: YouTubeAskRedirectGuard(), delegateQueue: nil)
+        self.transport = URLSession(configuration: configuration, delegate: GoogleRedirectGuard(), delegateQueue: nil)
     }
 
     func reset() {

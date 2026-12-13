@@ -19,7 +19,9 @@ struct AirPlayPickerTests {
         let contentView = PickerContentView(frame: .zero)
         contentView.usesFlippedCoordinates = isFlipped
         window.contentView = contentView
-        let webView = PickerWebView()
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsAirPlayForMediaPlayback = true
+        let webView = PickerWebView(frame: .zero, configuration: configuration)
         contentView.addSubview(webView)
         webView.frame = isYouTube
             ? NSRect(x: 20, y: 50, width: 600, height: 360)

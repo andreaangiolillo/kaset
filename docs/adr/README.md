@@ -41,7 +41,7 @@ What becomes easier or more difficult because of this change?
 | [0004](0004-streaming-foundation-models.md) | Streaming Responses for Foundation Models | Accepted |
 | [0005](0005-foundation-models-architecture.md) | Foundation Models Architecture | Accepted |
 | [0006](0006-swift-testing-migration.md) | Swift Testing Migration | Accepted |
-| [0007](0007-sparkle-auto-updates.md) | Sparkle Auto-Updates | Accepted |
+| [0007](0007-sparkle-auto-updates.md) | Sparkle Auto-Updates | Superseded in this fork |
 | [0008](0008-nonisolated-network-helpers.md) | Nonisolated Network Helpers for MainActor Classes | Accepted |
 | [0009](0009-prompt-request-workflow.md) | Prompt Request Workflow | Accepted |
 | [0010](0010-airplay-fix.md) | Fix AirPlay for WebView-Based Playback | Implemented (with known limitations) |
@@ -92,3 +92,5 @@ What becomes easier or more difficult because of this change?
 | [0055](0055-simplified-architecture.md) | Simplified architecture | Accepted |
 | [0056](0056-native-playback-signals.md) | Native lyrics timing, video availability, like status, and teardown pauses | Accepted |
 | [0057](0057-song-video-counterpart.md) | Play a song's video counterpart in the video window | Accepted |
+| [0058](0058-manual-app-updates.md) | Manual app updates for the audited fork | Accepted |
+| [0059](0059-google-only-network.md) | Google and YouTube network access in the local fork | Accepted |

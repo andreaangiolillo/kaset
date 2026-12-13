@@ -174,12 +174,12 @@ final class YTMusicTransport {
         try self.validate(credentials.identity, allowGuest: credentials.allowGuest)
         var components = URLComponents(string: "\(Self.baseURL)/\(endpoint)")
         components?.queryItems = [URLQueryItem(name: "key", value: apiKey), URLQueryItem(name: "prettyPrint", value: "false")]
-        guard let url = components?.url else {
+        guard let url = components?.url, GoogleNetwork.isMusic(url) else {
             throw YTMusicError.unknown(message: "Invalid API URL for endpoint: \(endpoint)")
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.httpShouldHandleCookies = credentials.identity != nil
+        request.httpShouldHandleCookies = false
         request.allHTTPHeaderFields = credentials.headers
         request.httpBody = try body.data()
         let result = await Self.fetch(request, session: self.session)

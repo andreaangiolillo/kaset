@@ -156,9 +156,9 @@ final class MainWindowModel {
         }
     }
 
-    func presentWhatsNew(respectingPresentedVersions: Bool = true) async {
+    func presentWhatsNew(respectingPresentedVersions: Bool = true) {
         let version = WhatsNew.Version.current()
-        let whatsNew = await WhatsNewProvider.fetchWhatsNew(for: version, respectingPresentedVersions: respectingPresentedVersions)
+        let whatsNew = WhatsNewProvider.localNotes(for: version, respectingPresentedVersions: respectingPresentedVersions)
         guard let whatsNew else { return }
         self.sheet = .whatsNew(whatsNew, requested: version)
     }

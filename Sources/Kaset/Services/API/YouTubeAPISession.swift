@@ -140,12 +140,14 @@ final class YouTubeAPISession {
     func request(_ endpoint: String, body: JSON, auth: Auth) throws -> URLRequest {
         var fullBody = body.object
         fullBody["context"] = self.context(authenticated: auth.isAuthenticated)
-        guard let url = URL(string: "\(Self.baseURL)/\(endpoint)?prettyPrint=false") else {
+        guard let url = URL(string: "\(Self.baseURL)/\(endpoint)?prettyPrint=false"),
+              GoogleNetwork.httpsHost(url) == "www.youtube.com"
+        else {
             throw YTMusicError.invalidInput("Invalid YouTube endpoint")
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.httpShouldHandleCookies = auth.isAuthenticated
+        request.httpShouldHandleCookies = false
         auth.headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
         request.httpBody = try JSON.object(fullBody).data()
         return request

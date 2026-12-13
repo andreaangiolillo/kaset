@@ -52,8 +52,7 @@ enum AccountsListParser {
     }
 
     static func isAllowedSigninURL(_ url: URL) -> Bool {
-        url.scheme?.lowercased() == "https" &&
-            url.host?.lowercased() == "www.youtube.com" &&
+        GoogleNetwork.httpsHost(url) == "www.youtube.com" &&
             url.path == "/signin"
     }
 }

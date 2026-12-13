@@ -4,7 +4,6 @@ import UserNotifications
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     weak var playerService: PlayerService?
-    weak var scrobblingCoordinator: ScrobblingCoordinator?
     var urlHandler: (@MainActor (URL) -> Void)? {
         didSet { self.deliverPendingURLs() }
     }
@@ -23,8 +22,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if UITestConfig.isUITestMode {
             NSApplication.shared.activate(ignoringOtherApps: true)
-        } else if !UITestConfig.isRunningUnitTests {
-            ExtensionCatalogUpdater.shared.startAutomaticUpdates()
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(self.systemWillSleep), name: NSWorkspace.willSleepNotification, object: nil
@@ -40,16 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         self.playerService?.session.save()
     }
 
-    func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
-        defer { self.isTerminating = true }
-        guard let scrobblingCoordinator else { return .terminateNow }
-        guard !self.isTerminating else { return .terminateLater }
-        Task {
-            await scrobblingCoordinator.prepareForTermination()
-            self.playerService?.session.save()
-            application.reply(toApplicationShouldTerminate: true)
-        }
-        return .terminateLater
+    func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        self.isTerminating = true
+        return .terminateNow
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {

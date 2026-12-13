@@ -17,9 +17,6 @@ struct YouTubePlayerBarOptionButtons: View {
             if self.showsWatchLater {
                 self.watchLaterButton
             }
-            if self.isVisible(.airPlay) {
-                self.airPlayButton
-            }
             if self.isVisible(.captions) {
                 YouTubePlayerBarCaptionsMenu()
             }
@@ -87,28 +84,6 @@ struct YouTubePlayerBarOptionButtons: View {
             }
         )
         .symbolEffect(.bounce, value: self.youtubePlayer.options.isInWatchLater)
-        .disabled(self.youtubePlayer.currentVideo == nil)
-    }
-
-    private var airPlayButton: some View {
-        PlayerBarIconButton(
-            action: {
-                HapticService.toggle()
-                self.youtubePlayer.showAirPlayPicker(at: self.airPlayAnchor.screenPoint)
-            },
-            accessibilityLabel: String(localized: "AirPlay"),
-            icon: {
-                Image(systemName: "airplayvideo")
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 10, height: 16)
-                    .foregroundStyle(.primary)
-            }
-        )
-        .background {
-            AirPlayPickerAnchorView(anchor: self.airPlayAnchor)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 

@@ -10,7 +10,7 @@ final class SyncedLyricsService {
     private var cache: [String: LyricResult] = [:]
     private var request: UUID?
 
-    init(providers: [any LyricsProvider] = [LRCLibProvider()]) {
+    init(providers: [any LyricsProvider]) {
         self.providers = providers
     }
 

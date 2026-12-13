@@ -15,7 +15,7 @@ final class ColorExtractorTests {
     func cachedPalette() async throws {
         let data = try Self.pngData(color: NSColor(calibratedRed: 0.78, green: 0.20, blue: 0.12, alpha: 1))
         let direct = try ColorExtractor.extractPalette(from: #require(NSImage(data: data)))
-        let url = try #require(URL(string: "https://example.com/art.png"))
+        let url = try #require(URL(string: "https://i.ytimg.com/art.png"))
         let requests = LockedCounter()
         let session = MockURLProtocol.makeMockSession { request in
             let count = requests.increment()

@@ -142,7 +142,7 @@ struct YouTubeDocumentStartAudioGuardTests {
     func audioGuardUsesDocumentStartInjection() throws {
         let webView = WKWebView()
         let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
-        YouTubeWatchCoordinator(playerService: service, webKitManager: nil).installScripts(on: webView)
+        YouTubeWatchCoordinator(playerService: service).installScripts(on: webView)
 
         let bootstrap = try #require(webView.configuration.userContentController.userScripts.first)
         #expect(bootstrap.injectionTime == .atDocumentStart)

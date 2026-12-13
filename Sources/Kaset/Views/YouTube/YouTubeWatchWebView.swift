@@ -7,7 +7,6 @@ final class YouTubeWatchWebView {
 
     private(set) var webView: WKWebView?
     private(set) var coordinator: YouTubeWatchCoordinator?
-    private weak var webKitManager: WebKitManager?
     private weak var container: NSView?
     private var isCookieFree = false
     private let logger = DiagnosticsLogger.player
@@ -30,7 +29,7 @@ final class YouTubeWatchWebView {
         let previousContainer = self.container
         self.tearDown()
         self.logger.info("Creating YouTube watch WebView")
-        let coordinator = YouTubeWatchCoordinator(playerService: playerService, webKitManager: webKitManager)
+        let coordinator = YouTubeWatchCoordinator(playerService: playerService)
         let configuration = webKitManager.createWebViewConfiguration(
             websiteDataStore: usesCookieFreeDataStore ? .nonPersistent() : nil
         )
@@ -43,9 +42,7 @@ final class YouTubeWatchWebView {
         #if DEBUG
             webView.isInspectable = true
         #endif
-        webKitManager.registerExtensionHostWebView(webView, role: .youtubeWatch)
         self.isCookieFree = usesCookieFreeDataStore
-        self.webKitManager = webKitManager
         self.coordinator = coordinator
         self.webView = webView
         if let previousContainer {
@@ -64,7 +61,6 @@ final class YouTubeWatchWebView {
               )
         else { return }
         self.container = container
-        self.webKitManager?.extensionHostWebViewDidBecomeActive(webView)
         webView.translatesAutoresizingMaskIntoConstraints = true
         webView.frame = container.bounds
         webView.autoresizingMask = [.width, .height]
@@ -137,7 +133,7 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
     }
 
     func showAirPlayPicker(at screenPoint: CGPoint?) {
-        guard let webView else { return }
+        guard let webView, webView.configuration.allowsAirPlayForMediaPlayback else { return }
         AirPlayPickerAnchor.preparePicker(in: webView, at: screenPoint)
         self.evaluate(YouTubeWatchCommandScripts.showAirPlayPicker)
     }
@@ -177,7 +173,6 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "youtubePlayer")
         webView.navigationDelegate = nil
         webView.removeFromSuperview()
-        self.webKitManager?.unregisterExtensionHostWebView(role: .youtubeWatch)
         self.webView = nil
         self.coordinator = nil
         self.container = nil

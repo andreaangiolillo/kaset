@@ -96,7 +96,7 @@ struct SessionLifecycle: ViewModifier {
             self.model.sheet = nil
         }
         if self.model.sheet == nil {
-            Task { await self.model.presentWhatsNew() }
+            self.model.presentWhatsNew()
         }
         guard refreshes else { return }
         let identity = self.auth.accountIdentityGeneration

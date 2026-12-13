@@ -273,25 +273,6 @@ build_product_path() {
   fi
 }
 
-find_framework_in_product_dir() {
-  local product_dir="$1"
-  local framework_name="$2"
-  local candidate
-
-  for candidate in \
-    "$product_dir/$framework_name" \
-    "$product_dir/PackageFrameworks/$framework_name" \
-    "$product_dir/ExecutableModules/$framework_name"
-  do
-    if [[ -d "$candidate" ]]; then
-      echo "$candidate"
-      return 0
-    fi
-  done
-
-  return 1
-}
-
 verify_binary_arches() {
   local binary="$1"; shift
   local expected=("$@")
@@ -372,14 +353,6 @@ verify_linked_sdk_version() {
   fi
 }
 
-resign_executable_ad_hoc() {
-  local binary="$1"
-  local staged="$BUILD_DIR/${binary##*/}.resigned"
-  cp "$binary" "$staged"
-  codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$staged"
-  mv "$staged" "$binary"
-}
-
 echo "🔨 Building $APP_NAME ($CONF) for ${ARCH_LIST[*]}..."
 
 rm -rf "$BUILD_DIR"
@@ -405,7 +378,6 @@ done
 echo "📦 Creating app bundle..."
 mkdir -p "$APP_BUNDLE/Contents/MacOS"
 mkdir -p "$APP_BUNDLE/Contents/Resources"
-mkdir -p "$APP_BUNDLE/Contents/Frameworks"
 
 
 install_binary "$APP_NAME" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
@@ -537,33 +509,6 @@ else
 fi
 
 
-SPARKLE_FRAMEWORK=""
-for arch in "${ARCH_LIST[@]}"; do
-  CANDIDATE_DIR=$(build_product_dir "$arch")
-  if SPARKLE_FRAMEWORK=$(find_framework_in_product_dir "$CANDIDATE_DIR" "Sparkle.framework"); then
-    break
-  fi
-  SPARKLE_FRAMEWORK=""
-done
-if [[ -z "$SPARKLE_FRAMEWORK" ]]; then
-  for CANDIDATE_DIR in ".build/$CONF" ".build/$CONF/PackageFrameworks" ".build/$CONF/ExecutableModules"; do
-    if [[ -d "$CANDIDATE_DIR/Sparkle.framework" ]]; then
-      SPARKLE_FRAMEWORK="$CANDIDATE_DIR/Sparkle.framework"
-      break
-    fi
-  done
-fi
-
-if [[ -n "$SPARKLE_FRAMEWORK" ]]; then
-  echo "✨ Embedding Sparkle.framework..."
-  cp -R "$SPARKLE_FRAMEWORK" "$APP_BUNDLE/Contents/Frameworks/"
-  chmod -R a+rX "$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
-  install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_BUNDLE/Contents/MacOS/$APP_NAME" 2>/dev/null || true
-  resign_executable_ad_hoc "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
-else
-  echo "WARN: Sparkle.framework not found in build output. Auto-updates will not work."
-fi
-
 verify_linked_sdk_version "$APP_BUNDLE/Contents/MacOS/$APP_NAME" "$SDK_VERSION"
 
 
@@ -687,19 +632,6 @@ ${APP_LOCALIZATIONS_PLIST}
         </dict>
     </array>
 
-    <key>SUFeedURL</key>
-    <string>https://raw.githubusercontent.com/sozercan/kaset/main/appcast.xml</string>
-    <key>SUPublicEDKey</key>
-    <string>qa2zoeXHqn+pluxQSGjn5HyIYA/iFtrEJz7S1BoslpI=</string>
-    <key>SUEnableAutomaticChecks</key>
-    <true/>
-    <key>SUScheduledCheckInterval</key>
-    <integer>86400</integer>
-    <key>SUAllowsAutomaticUpdates</key>
-    <true/>
-    <key>SUEnableInstallerLauncherService</key>
-    <true/>
-
     <key>NSAppleScriptEnabled</key>
     <true/>
     <key>OSAScriptingDefinition</key>
@@ -775,39 +707,11 @@ case "$SIGNING_MODE" in
     ;;
 esac
 
-resign() { codesign "${CODESIGN_ARGS[@]}" "$1"; }
-
-SPARKLE="$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
-if [[ -d "$SPARKLE" ]]; then
-  echo "  → Signing Sparkle.framework..."
-  [[ -f "$SPARKLE/Versions/B/Sparkle" ]] && resign "$SPARKLE/Versions/B/Sparkle"
-  [[ -f "$SPARKLE/Versions/B/Autoupdate" ]] && resign "$SPARKLE/Versions/B/Autoupdate"
-  [[ -d "$SPARKLE/Versions/B/Updater.app" ]] && {
-    [[ -f "$SPARKLE/Versions/B/Updater.app/Contents/MacOS/Updater" ]] && resign "$SPARKLE/Versions/B/Updater.app/Contents/MacOS/Updater"
-    resign "$SPARKLE/Versions/B/Updater.app"
-  }
-  [[ -d "$SPARKLE/Versions/B/XPCServices/Downloader.xpc" ]] && {
-    [[ -f "$SPARKLE/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader" ]] && resign "$SPARKLE/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader"
-    resign "$SPARKLE/Versions/B/XPCServices/Downloader.xpc"
-  }
-  [[ -d "$SPARKLE/Versions/B/XPCServices/Installer.xpc" ]] && {
-    [[ -f "$SPARKLE/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer" ]] && resign "$SPARKLE/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer"
-    resign "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
-  }
-  resign "$SPARKLE/Versions/B" 2>/dev/null || true
-  resign "$SPARKLE"
-fi
-
 echo "  → Signing Safari web extension..."
 codesign "${CODESIGN_ARGS[@]}" --entitlements "$ROOT/KasetSafariExtension.entitlements" "$SAFARI_EXTENSION_BUNDLE"
 
 if [[ -f "$ROOT/Kaset.entitlements" ]]; then
-  ENTITLEMENTS="$ROOT/Kaset.entitlements"
-  if [[ "$BUNDLE_ID" != "$RELEASE_BUNDLE_ID" ]]; then
-    ENTITLEMENTS="$BUILD_DIR/Kaset.entitlements"
-    sed "s/${RELEASE_BUNDLE_ID//./\\.}-sp/${BUNDLE_ID}-sp/g" "$ROOT/Kaset.entitlements" > "$ENTITLEMENTS"
-  fi
-  codesign "${CODESIGN_ARGS[@]}" --entitlements "$ENTITLEMENTS" "$APP_BUNDLE"
+  codesign "${CODESIGN_ARGS[@]}" --entitlements "$ROOT/Kaset.entitlements" "$APP_BUNDLE"
 else
   codesign "${CODESIGN_ARGS[@]}" "$APP_BUNDLE"
 fi

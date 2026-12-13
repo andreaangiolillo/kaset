@@ -6,7 +6,7 @@ import Testing
 @Suite(.serialized, .tags(.service))
 final class ImageCacheTests {
     private let directory = FileManager.default.temporaryDirectory.appending(path: "ImageCacheTests-\(UUID().uuidString)")
-    private static let url = URL(string: "https://example.com/artwork.png") ?? URL(filePath: "/")
+    private static let url = URL(string: "https://i.ytimg.com/artwork.png") ?? URL(filePath: "/")
 
     deinit {
         try? FileManager.default.removeItem(at: self.directory)

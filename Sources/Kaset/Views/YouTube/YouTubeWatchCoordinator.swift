@@ -7,12 +7,10 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
     let playerService: YouTubePlayerService
     private(set) var document: YouTubeWatchDocument?
     private var navigation: WKNavigation?
-    private weak var webKitManager: WebKitManager?
     private let logger = DiagnosticsLogger.player
 
-    init(playerService: YouTubePlayerService, webKitManager: WebKitManager?) {
+    init(playerService: YouTubePlayerService) {
         self.playerService = playerService
-        self.webKitManager = webKitManager
     }
 
     func load(videoId: String, resumeAt seconds: Double?, in webView: WKWebView) {
@@ -21,7 +19,9 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         self.document = document
         self.installScripts(on: webView)
         webView.evaluateJavaScript(Helpers.mediaSuppressionScript, completionHandler: nil)
-        guard let url = document.url, let navigation = webView.load(URLRequest(url: url)) else {
+        guard GoogleWebContent.shared.protect(webView.configuration.userContentController),
+              let url = document.url, let navigation = webView.load(URLRequest(url: url))
+        else {
             self.fail(webView)
             return
         }
@@ -110,7 +110,11 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
     ) {
         let url = action.request.url
-        let policy: YouTubeWatchDocument.Policy = if action.targetFrame?.isMainFrame != true {
+        guard let frame = action.targetFrame, GoogleWebContent.shared.allowsNavigation(url, in: webView, mainFrame: frame.isMainFrame) else {
+            decisionHandler(.cancel)
+            return
+        }
+        let policy: YouTubeWatchDocument.Policy = if !frame.isMainFrame {
             .allow
         } else if Helpers.isInternalBlankNavigation(url) {
             .cancel
@@ -121,9 +125,6 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         }
         switch policy {
         case .allow:
-            if action.targetFrame?.isMainFrame == true {
-                self.webKitManager?.extensionHostWebViewWillNavigate(webView, to: url)
-            }
             decisionHandler(.allow)
         case .cancel:
             decisionHandler(.cancel)
@@ -139,10 +140,14 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
     }
 
     func webView(
-        _: WKWebView,
+        _ webView: WKWebView,
         decidePolicyFor response: WKNavigationResponse,
         decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
     ) {
+        guard GoogleWebContent.shared.allowsNavigation(response.response.url, in: webView, mainFrame: response.isForMainFrame) else {
+            decisionHandler(.cancel)
+            return
+        }
         guard response.isForMainFrame else {
             decisionHandler(.allow)
             return
@@ -154,7 +159,6 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         if navigation !== self.navigation, self.document?.adopts(url: webView.url) == true {
             self.navigation = navigation
         }
-        self.webKitManager?.extensionHostWebViewDidStartNavigation(webView)
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
@@ -169,23 +173,19 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         guard self.isActive(navigation), let stage = self.document?.stage else {
-            self.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
             return
         }
         switch stage {
         case .committed:
             self.document?.stage = .finished
             self.navigation = nil
-            self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
             let script = YouTubeWatchCommandScripts.volume(self.playerService.volume)
                 + YouTubeWatchScripts.playbackRate(self.playerService.playbackRate)
                 + "window.__kasetExtractVideo?.();"
             webView.evaluateJavaScript(script, completionHandler: nil)
         case .intermediary:
-            self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
             webView.evaluateJavaScript(YouTubeWatchScripts.revealInterstitial, completionHandler: nil)
         case .requested, .validated, .finished:
-            self.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
             self.fail(webView)
         }
     }
@@ -210,7 +210,6 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
     }
 
     private func handleFailure(_ navigation: WKNavigation?, webView: WKWebView) {
-        self.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
         guard self.isActive(navigation), self.document != nil else { return }
         self.fail(webView)
     }

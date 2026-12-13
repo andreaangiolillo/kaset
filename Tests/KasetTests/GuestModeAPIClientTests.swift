@@ -144,7 +144,7 @@ struct GuestModeAPIClientTests {
             accountRequestCount.increment()
             #expect(request.value(forHTTPHeaderField: "Authorization") != nil)
             #expect(request.value(forHTTPHeaderField: "Cookie") != nil)
-            #expect(request.httpShouldHandleCookies)
+            #expect(!request.httpShouldHandleCookies)
             return try Self.emptyJSONResponse(for: request)
         }
         defer { MockURLProtocol.reset(session: session) }

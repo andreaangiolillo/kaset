@@ -1,17 +1,6 @@
 import Foundation
 
 struct WhatsNew: Identifiable {
-    enum Content: Equatable {
-        case features([Feature])
-        case releaseNotes(String)
-    }
-
-    struct Feature: Hashable {
-        let icon: String
-        let title: String
-        let subtitle: String
-    }
-
     struct Version: Hashable, CustomStringConvertible, ExpressibleByStringLiteral {
         let major: Int
         let minor: Int
@@ -40,8 +29,7 @@ struct WhatsNew: Identifiable {
     }
 
     let version: Version
-    let content: Content
-    let learnMoreURL: URL?
+    let notes: String
 
     var id: Version {
         self.version

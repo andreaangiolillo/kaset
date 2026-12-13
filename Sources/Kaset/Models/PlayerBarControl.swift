@@ -16,7 +16,6 @@ enum PlayerBarControl: String, PlayerBarCustomizableControl {
     case like
     case dislike
     case mixTracks
-    case airPlay
     case shuffle
     case `repeat`
     case volume
@@ -32,7 +31,6 @@ enum PlayerBarControl: String, PlayerBarCustomizableControl {
         case .like: String(localized: "Like")
         case .dislike: String(localized: "Dislike")
         case .mixTracks: String(localized: "Mix tracks")
-        case .airPlay: String(localized: "AirPlay")
         case .shuffle: String(localized: "Shuffle")
         case .repeat: String(localized: "Repeat")
         case .volume: String(localized: "Volume")
@@ -52,14 +50,13 @@ enum YouTubePlayerBarControl: String, PlayerBarCustomizableControl {
     case volume
     case fullView
     case watchLater
-    case airPlay
     case captions
     case playbackSpeed
     case videoSettings
     case pictureInPicture
 
     static let options: [YouTubePlayerBarControl] = [
-        .fullView, .watchLater, .airPlay, .captions, .playbackSpeed, .videoSettings, .pictureInPicture,
+        .fullView, .watchLater, .captions, .playbackSpeed, .videoSettings, .pictureInPicture,
     ]
 
     var displayName: String {
@@ -71,7 +68,6 @@ enum YouTubePlayerBarControl: String, PlayerBarCustomizableControl {
         case .volume: String(localized: "Volume")
         case .fullView: String(localized: "Full view")
         case .watchLater: String(localized: "Watch Later")
-        case .airPlay: String(localized: "AirPlay")
         case .captions: String(localized: "Closed captions")
         case .playbackSpeed: String(localized: "Playback speed")
         case .videoSettings: String(localized: "Video settings")

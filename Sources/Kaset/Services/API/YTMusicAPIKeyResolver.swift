@@ -11,7 +11,7 @@ final class YTMusicAPIKeyResolver {
     private var resolved: Task<String, any Error>?
 
     init(
-        session: URLSession = .shared,
+        session: URLSession = URLSession(configuration: APISessionConfiguration.make(), delegate: GoogleRedirectGuard(), delegateQueue: nil),
         webClientURL: URL = defaultWebClientURL,
         environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] }
     ) {
@@ -45,6 +45,7 @@ final class YTMusicAPIKeyResolver {
     }
 
     private static func fetchAPIKey(session: URLSession, webClientURL: URL) async throws -> String {
+        guard GoogleNetwork.isMusic(webClientURL) else { throw URLError(.unsupportedURL) }
         var request = URLRequest(url: webClientURL)
         request.setValue(APISessionConfiguration.userAgent, forHTTPHeaderField: "User-Agent")
         request.httpShouldHandleCookies = false

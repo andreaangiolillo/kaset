@@ -22,15 +22,11 @@ let package = Package(
             targets: ["APIExplorer"]
         ),
     ],
-    dependencies: [
-        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.8.1"),
-    ],
     targets: [
         .executableTarget(
             name: "Kaset",
             dependencies: [
                 "YouTubeAskCore",
-                .product(name: "Sparkle", package: "Sparkle"),
             ],
             exclude: [
                 "Resources/AppIcon.icon",
@@ -59,7 +55,7 @@ let package = Package(
                 .process("Resources/zh-Hans.lproj"),
                 .process("Resources/zh-Hant.lproj"),
                 .process("Resources/Kaset.sdef"),
-                .copy("Extensions"),
+                .copy("Resources/WhatsNew.md"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

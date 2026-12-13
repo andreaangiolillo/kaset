@@ -8,6 +8,8 @@ struct KasetApp: App {
     @State private var settings = SettingsManager.shared
     @State private var textInput = TextInputFocusState()
     @State private var spaceKeyMonitor = PlaybackSpaceKeyMonitor()
+    @State private var webProtectionReady = false
+    @State private var webProtectionFailed = false
     private let services: AppServices
     private let model: MainWindowModel
 
@@ -16,7 +18,6 @@ struct KasetApp: App {
         self.services = AppServices()
         self.model = MainWindowModel(services: self.services)
         self.appDelegate.playerService = self.services.player
-        self.appDelegate.scrobblingCoordinator = self.services.scrobbling
     }
 
     var body: some Scene {
@@ -24,7 +25,24 @@ struct KasetApp: App {
             if UITestConfig.isRunningUnitTests, !UITestConfig.isUITestMode {
                 Color.clear.frame(width: 1, height: 1)
             } else {
-                self.mainWindow
+                Group {
+                    if self.webProtectionReady {
+                        self.mainWindow
+                    } else if self.webProtectionFailed {
+                        ContentUnavailableView {
+                            Label {
+                                Text(verbatim: "Web protection could not start")
+                            } icon: {
+                                Image(systemName: "shield.lefthalf.filled")
+                            }
+                        } actions: {
+                            Button(String(localized: "Retry")) { Task { await self.prepareWebProtection() } }
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .task { await self.prepareWebProtection() }
             }
         }
         .defaultSize(width: MainWindowLayout.defaultWidth, height: MainWindowLayout.defaultHeight)
@@ -39,6 +57,18 @@ struct KasetApp: App {
         }
         .commands {
             KasetCommands(model: self.model, textInput: self.textInput, showMainWindow: self.showMainWindow, settings: self.settings)
+        }
+    }
+
+    private func prepareWebProtection() async {
+        guard !self.webProtectionReady else { return }
+        self.webProtectionFailed = false
+        do {
+            try await GoogleWebContent.shared.prepare()
+            self.webProtectionReady = true
+        } catch {
+            DiagnosticsLogger.webKit.error("Could not compile the Google network filter: \(error.localizedDescription)")
+            self.webProtectionFailed = true
         }
     }
 

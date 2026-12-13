@@ -8,6 +8,9 @@ enum APISessionConfiguration {
         configuration.httpAdditionalHeaders = [
             "User-Agent": Self.userAgent,
         ]
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
         configuration.httpMaximumConnectionsPerHost = 6
         configuration.urlCache = URLCache.shared
         configuration.requestCachePolicy = .useProtocolCachePolicy

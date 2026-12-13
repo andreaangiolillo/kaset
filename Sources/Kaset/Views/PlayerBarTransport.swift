@@ -38,9 +38,6 @@ struct PlayerBarTransport: View {
             if !self.segments.isEmpty, self.isVisible(.mixTracks) {
                 PlayerBarMixTracksMenu(scrub: self.$scrub, segments: self.segments)
             }
-            if self.isVisible(.airPlay) {
-                AirPlayButton().accessibilityIdentifier(AccessibilityID.PlayerBar.airplayButton)
-            }
             if self.isVisible(.shuffle) {
                 PlayerControlButton(control: .shuffle(player)).accessibilityIdentifier(AccessibilityID.PlayerBar.shuffleButton)
             }

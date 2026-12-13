@@ -2,22 +2,9 @@ import Foundation
 import Testing
 @testable import Kaset
 
-@Suite("Extension lifecycle & playlist refinement")
+@Suite("Playlist refinement boundary")
 @MainActor
-struct ExtensionAndLoginReadinessTests {
-    @Test("Restart helper arguments avoid shell interpolation for special paths")
-    func restartHelperArgumentsAreSafe() {
-        let specialURL = URL(fileURLWithPath: "/Applications/Kaset's \"Beta\" $(id)/Kaset.app")
-        let args = ExtensionsSettingsView.restartHelperArguments(pid: 4242, bundleURL: specialURL)
-
-        #expect(args.count == 5)
-        #expect(args[0] == "-c")
-        #expect(!args[1].contains(specialURL.path))
-        #expect(args[1].contains("kill -0"))
-        #expect(args[3] == "4242")
-        #expect(args[4] == specialURL.path)
-    }
-
+struct PlaylistRefinementBoundaryTests {
     @Test("Playlist refinement batch removals handle duplicates, partial retries, library reload, and account cancellation")
     @available(macOS 26.0, *)
     func playlistRefinementBatchRemovals() async throws {

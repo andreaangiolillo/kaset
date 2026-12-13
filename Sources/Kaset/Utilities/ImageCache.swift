@@ -14,14 +14,18 @@ actor ImageCache {
     private var images: [String: Task<NSImage?, Never>] = [:]
     private var downloads: [URL: Task<Data?, Never>] = [:]
 
-    init(directory: URL, maxDiskSize: Int64 = 200 * 1024 * 1024, session: URLSession = .shared) {
+    init(directory: URL, maxDiskSize: Int64 = 200 * 1024 * 1024, session: URLSession? = nil) {
         let memory = NSCache<NSString, NSImage>()
         memory.countLimit = 200
         memory.totalCostLimit = 50 * 1024 * 1024
         self.memory = Mutex(memory)
         self.directory = directory
         self.maxDiskSize = maxDiskSize
-        self.session = session
+        self.session = session ?? URLSession(
+            configuration: APISessionConfiguration.make(),
+            delegate: GoogleRedirectGuard(requiresSameOrigin: false),
+            delegateQueue: nil
+        )
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         Task.detached(priority: .utility) { Self.trim(directory, to: maxDiskSize) }
     }
@@ -31,6 +35,7 @@ actor ImageCache {
     }
 
     func image(for url: URL, targetSize: CGSize? = nil) async -> NSImage? {
+        guard GoogleNetwork.allows(url) else { return nil }
         if let cached = self.cachedImage(for: url, targetSize: targetSize) {
             return cached
         }
@@ -100,7 +105,9 @@ actor ImageCache {
             return await existing.value
         }
         let task = Task.detached(priority: .userInitiated) { [session] () -> Data? in
-            guard let (data, response) = try? await session.data(from: url),
+            var request = URLRequest(url: url)
+            request.httpShouldHandleCookies = false
+            guard let (data, response) = try? await session.data(for: request),
                   (response as? HTTPURLResponse).map({ (200 ..< 300).contains($0.statusCode) }) ?? true
             else { return nil }
             try? data.write(to: file, options: .atomic)

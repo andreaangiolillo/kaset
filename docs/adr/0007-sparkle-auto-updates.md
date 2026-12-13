@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded in this fork by [ADR-0058](0058-manual-app-updates.md).
 
 ## Context
 

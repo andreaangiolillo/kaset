@@ -23,9 +23,7 @@ while [[ $# -gt 0 ]]; do
 Usage: Scripts/verify-release-app.sh [--require-developer-id] [--bundle-id ID] [path/to/Kaset.app]
 
 Checks:
-  - Info.plist contains Sparkle's sandboxed installer launcher key
-  - sandbox entitlements include Sparkle's installer/status mach lookups
-  - Sparkle Installer.xpc is embedded
+  - No Sparkle configuration, framework, or installer entitlements are present
   - App Intents metadata and App Shortcut phrases are embedded
   - the Safari web extension is embedded with native messaging
   - codesign verification succeeds
@@ -59,6 +57,10 @@ codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 codesign -d --entitlements :- "$APP_PATH" >"$ENTITLEMENTS_PLIST" 2>/dev/null || fail "Could not read app entitlements"
 plutil -lint "$ENTITLEMENTS_PLIST" >/dev/null
 codesign -dv --verbose=4 "$APP_PATH" >"$CODESIGN_DETAILS" 2>&1 || fail "Could not read code signature details"
+LINKED_LIBRARIES=$(otool -L "$APP_PATH/Contents/MacOS/Kaset") || fail "Could not read linked libraries"
+if grep -Fq 'Sparkle.framework/' <<< "$LINKED_LIBRARIES"; then
+  fail "Kaset must not link Sparkle"
+fi
 
 python3 - "$APP_PATH" "$INFO_PLIST" "$ENTITLEMENTS_PLIST" "$EXPECTED_BUNDLE_ID" <<'PY'
 import json
@@ -81,12 +83,13 @@ bundle_id = info.get("CFBundleIdentifier")
 if bundle_id != expected_bundle_id:
     errors.append(f"CFBundleIdentifier must be {expected_bundle_id}, found {bundle_id!r}")
 
-if info.get("SUEnableInstallerLauncherService") is not True:
-    errors.append("SUEnableInstallerLauncherService must be true for sandboxed Sparkle updates")
+sparkle_keys = sorted(key for key in info if key.startswith("SU"))
+if sparkle_keys:
+    errors.append(f"Info.plist must not configure Sparkle: {', '.join(sparkle_keys)}")
 
-installer_xpc = app_path / "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
-if not installer_xpc.exists():
-    errors.append(f"Sparkle Installer.xpc is missing at {installer_xpc}")
+sparkle_framework = app_path / "Contents/Frameworks/Sparkle.framework"
+if sparkle_framework.exists() or sparkle_framework.is_symlink():
+    errors.append(f"Sparkle must not be embedded at {sparkle_framework}")
 
 app_intents_metadata = app_path / "Contents/Resources/Metadata.appintents/extract.actionsdata"
 if not app_intents_metadata.exists():
@@ -116,22 +119,12 @@ else:
     if "nativeMessaging" not in safari_manifest.get("permissions", []):
         errors.append("Safari web extension manifest must request nativeMessaging")
 
-if entitlements.get("com.apple.security.app-sandbox") is True:
-    expected_mach_services = {
-        f"{expected_bundle_id}-spks",
-        f"{expected_bundle_id}-spki",
-    }
-    actual_mach_services = set(
-        entitlements.get("com.apple.security.temporary-exception.mach-lookup.global-name") or []
-    )
-    missing = sorted(expected_mach_services - actual_mach_services)
-    if missing:
-        errors.append(
-            "Sandboxed Sparkle updates require mach lookup exceptions: "
-            + ", ".join(missing)
-        )
-else:
+if entitlements.get("com.apple.security.app-sandbox") is not True:
     errors.append("Kaset release app must be sandboxed")
+
+mach_services = entitlements.get("com.apple.security.temporary-exception.mach-lookup.global-name") or []
+if any(service.endswith(("-spks", "-spki")) for service in mach_services):
+    errors.append("Kaset must not have Sparkle installer/status mach lookup exceptions")
 
 if errors:
     for error in errors:

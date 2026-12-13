@@ -163,17 +163,6 @@ struct SettingsManagerTests {
         #expect(isolated.stored(.smartShuffleSuggestionsAhead) as? Int == 5)
     }
 
-    @Test("Legacy Last.fm flag migrates into enabled services")
-    func lastFMMigration() throws {
-        let isolated = try IsolatedSettings()
-        defer { isolated.tearDown() }
-        isolated.set(true, .lastFMEnabled)
-
-        #expect(isolated.make().lastFMEnabled)
-        #expect(isolated.stored(.lastFMEnabled) == nil)
-        #expect(isolated.stored(.enabledServices) as? [String: Bool] == ["Last.fm": true])
-    }
-
     @Test("Content languages expose stable API codes in locale-code order")
     func contentLanguageCodes() {
         let expectedCodes = [

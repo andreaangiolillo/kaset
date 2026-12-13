@@ -12,8 +12,6 @@ enum DiagnosticsLogger {
     static let scripting = Logger(subsystem: "com.sertacozercan.Kaset", category: "Scripting")
     static let appIntents = Logger(subsystem: "com.sertacozercan.Kaset", category: "AppIntents")
     static let airplay = Logger(subsystem: "com.sertacozercan.Kaset", category: "AirPlay")
-    static let scrobbling = Logger(subsystem: "com.sertacozercan.Kaset", category: "Scrobbling")
-    static let extensions = Logger(subsystem: "com.sertacozercan.Kaset", category: "Extensions")
     static let history = Logger(subsystem: "com.sertacozercan.Kaset", category: "History")
     static let equalizer = Logger(subsystem: "com.sertacozercan.Kaset", category: "Equalizer")
 }

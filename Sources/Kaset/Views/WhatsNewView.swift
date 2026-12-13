@@ -43,18 +43,13 @@ struct WhatsNewView: View {
 
     private var contentCard: some View {
         VStack(spacing: 0) {
-            Group {
-                switch self.whatsNew.content {
-                case .features: Label(String(localized: "Highlights"), systemImage: "sparkles.rectangle.stack.fill")
-                case .releaseNotes: Label(String(localized: "Release Notes"), systemImage: "text.document")
-                }
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.top, 20)
-            .padding(.bottom, 16)
+            Label(String(localized: "Release Notes"), systemImage: "text.document")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.top, 20)
+                .padding(.bottom, 16)
             Divider().opacity(0.5)
             self.content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -63,34 +58,18 @@ struct WhatsNewView: View {
         .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(self.colorScheme == .dark ? 0.08 : 0.28)) }
     }
 
-    @ViewBuilder
     private var content: some View {
-        switch self.whatsNew.content {
-        case let .releaseNotes(markdown):
-            ScrollView {
-                MarkdownContentView(blocks: MarkdownBlock.parse(markdown))
-                    .textSelection(.enabled)
-                    .padding(24)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-        case let .features(features):
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(features, id: \.self) { WhatsNewFeatureRow(feature: $0) }
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, minHeight: 280, maxHeight: .infinity, alignment: .topLeading)
+        ScrollView {
+            MarkdownContentView(blocks: MarkdownBlock.parse(self.whatsNew.notes))
+                .textSelection(.enabled)
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        .environment(\.openURL, OpenURLAction { _ in .discarded })
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
-            if let url = self.whatsNew.learnMoreURL {
-                Button { NSWorkspace.shared.open(url) } label: {
-                    Label(String(localized: "Learn more"), systemImage: "arrow.up.right").font(.subheadline.weight(.semibold))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.tint)
-            }
             Spacer(minLength: 12)
             Button(action: self.onDismiss) {
                 Text(String(localized: "Continue")).font(.headline).frame(minWidth: 160)
@@ -238,34 +217,5 @@ private struct MarkdownContentView: View {
 
     private static func inline(_ text: String) -> AttributedString {
         (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-    }
-}
-
-private struct WhatsNewFeatureRow: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    let feature: WhatsNew.Feature
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            Image(systemName: self.feature.icon)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.tint)
-                .frame(width: 52, height: 52)
-                .background(Color.accentColor.opacity(self.colorScheme == .dark ? 0.18 : 0.10), in: .rect(cornerRadius: 16, style: .continuous))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(self.feature.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                Text(self.feature.subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(self.colorScheme == .dark ? 0.72 : 0.82), in: .rect(cornerRadius: 22, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(self.colorScheme == .dark ? 0.05 : 0.18)) }
     }
 }
